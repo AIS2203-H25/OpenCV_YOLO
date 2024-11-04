@@ -22,23 +22,6 @@ namespace {
         return classNames;
     }
 
-    // Function to get YOLO output layer names
-    const std::vector<String> &getOutputNames(const Net &net) {
-        static std::vector<String> names;
-        if (names.empty()) {
-            // Get indices of output layers
-            const std::vector<int> outLayers = net.getUnconnectedOutLayers();
-            // Get names of all layers in the network
-            const std::vector<String> layersNames = net.getLayerNames();
-            // Get the names of the output layers using their indices
-            names.resize(outLayers.size());
-            for (size_t i = 0; i < outLayers.size(); ++i) {
-                names[i] = layersNames[outLayers[i] - 1];
-            }
-        }
-        return names;
-    }
-
     // Function to draw bounding boxes
     void drawPred(int classId, float conf, int left, int top, int right, int bottom, Mat &frame,
                   const std::vector<std::string> &classNames) {
@@ -64,7 +47,7 @@ int main() {
     std::string modelConfiguration = "data/yolov7-tiny.cfg";
     std::string modelWeights = "data/yolov7-tiny.weights";
 
-    Net net = readNetFromDarknet(modelConfiguration, modelWeights);
+    Net net = readNetFromONNX("data/yolo11n.onnx");
     net.setPreferableBackend(DNN_BACKEND_OPENCV);
     net.setPreferableTarget(DNN_TARGET_CPU);
 
@@ -80,15 +63,35 @@ int main() {
 
     Mat frame, blob;
 
-    Size size(416, 416);
+    Size size(640, 640);
     while (cap.read(frame)) {
+        cv::Mat originalImage = frame.clone();
+        int height = originalImage.rows;
+        int width = originalImage.cols;
+        int length = std::max(height, width);
+        cv::Mat image = cv::Mat::zeros(length, length, CV_8UC3);
+        originalImage.copyTo(image(cv::Rect(0, 0, width, height)));
+
         // Create a 4D blob from the frame
-        blobFromImage(frame, blob, 1 / 255.0, size, {}, true, false);
+        blobFromImage(image, blob, 1 / 255.0, size, {}, true, false);
         net.setInput(blob);
 
         // Run forward pass
         std::vector<Mat> outs;
-        net.forward(outs, getOutputNames(net));
+        net.forward(outs);
+
+        // Extract the first output and reshape if necessary
+        cv::Mat output = outs[0];
+
+        // If output is not 2D, reshape it (e.g., for YOLO, it may be 3D: [1, N, M])
+        if (output.dims > 2) {
+            output = output.reshape(1, output.size[1]); // Flatten to 2D if required
+        }
+
+        // Transpose if needed (verify first)
+        cv::Mat transposedOutput = output.t(); // Transpose output for processing
+        int rows = transposedOutput.rows;
+
 
         // Post-process detections
         std::vector<int> classIds;
@@ -97,24 +100,29 @@ int main() {
         float confThreshold = 0.5f;
         float nmsThreshold = 0.4f;
 
-        for (const auto &out: outs) {
-            auto data = reinterpret_cast<float *>(out.data);
-            for (int j = 0; j < out.rows; ++j, data += out.cols) {
-                Mat scores = out.row(j).colRange(5, out.cols);
-                Point classIdPoint;
-                double confidence;
-                minMaxLoc(scores, nullptr, &confidence, nullptr, &classIdPoint);
-                if (confidence > confThreshold) {
-                    int centerX = static_cast<int>(data[0] * frame.cols);
-                    int centerY = static_cast<int>(data[1] * frame.rows);
-                    int width = static_cast<int>(data[2] * frame.cols);
-                    int height = static_cast<int>(data[3] * frame.rows);
-                    int left = centerX - width / 2;
-                    int top = centerY - height / 2;
-                    classIds.push_back(classIdPoint.x);
-                    confidences.emplace_back(static_cast<float>(confidence));
-                    boxes.emplace_back(left, top, width, height);
-                }
+        for (int i = 0; i < rows; ++i) {
+            // auto data = reinterpret_cast<float *>(outs.data);
+            // for (int j = 0; j < out.rows; ++j, data += out.cols) {
+            Mat scores = transposedOutput.row(i).colRange(4, transposedOutput.cols);
+            Point classIdPoint;
+            double confidence;
+            minMaxLoc(scores, nullptr, &confidence, nullptr, &classIdPoint);
+            if (confidence > confThreshold && confidence < 100) {
+                // Extract bounding box coordinates
+                float centerX = transposedOutput.at<float>(i, 0);
+                float centerY = transposedOutput.at<float>(i, 1);
+                float width = transposedOutput.at<float>(i, 2);
+                float height = transposedOutput.at<float>(i, 3);
+
+                // Calculate top-left corner of the bounding box
+                int x = static_cast<int>(centerX - 0.5 * width);
+                int y = static_cast<int>(centerY - 0.5 * height);
+                int w = static_cast<int>(width);
+                int h = static_cast<int>(height);
+                classIds.push_back(classIdPoint.x);
+
+                confidences.emplace_back(static_cast<float>(confidence));
+                boxes.emplace_back(x, y, w, h);
             }
         }
 
