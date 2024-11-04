@@ -65,12 +65,12 @@ int main() {
 
     Size size(640, 640);
     while (cap.read(frame)) {
-        cv::Mat originalImage = frame.clone();
-        int height = originalImage.rows;
-        int width = originalImage.cols;
+
+        int height = frame.rows;
+        int width = frame.cols;
         int length = std::max(height, width);
         cv::Mat image = cv::Mat::zeros(length, length, CV_8UC3);
-        originalImage.copyTo(image(cv::Rect(0, 0, width, height)));
+        frame.copyTo(image(cv::Rect(0, 0, width, height)));
 
         // Create a 4D blob from the frame
         blobFromImage(image, blob, 1 / 255.0, size, {}, true, false);
@@ -105,7 +105,7 @@ int main() {
             Point classIdPoint;
             double confidence;
             minMaxLoc(scores, nullptr, &confidence, nullptr, &classIdPoint);
-            if (confidence > confThreshold && confidence < 100) {
+            if (confidence > confThreshold) {
                 // Extract bounding box coordinates
                 float centerX = transposedOutput.at<float>(i, 0);
                 float centerY = transposedOutput.at<float>(i, 1);

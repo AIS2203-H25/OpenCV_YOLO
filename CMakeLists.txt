@@ -11,6 +11,9 @@ endif ()
 
 find_package(OpenCV CONFIG REQUIRED)
 
+add_executable(darknet_demo darknet_demo.cpp)
+target_link_libraries(darknet_demo PRIVATE ${OpenCV_LIBRARIES})
+
 add_executable(onnx_demo onnx_demo.cpp)
 target_link_libraries(onnx_demo PRIVATE ${OpenCV_LIBRARIES})
 
