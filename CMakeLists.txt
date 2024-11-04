@@ -11,7 +11,7 @@ endif ()
 
 find_package(OpenCV CONFIG REQUIRED)
 
-add_executable(OpenCV_yolo main.cpp)
-target_link_libraries(OpenCV_yolo PRIVATE ${OpenCV_LIBRARIES})
+add_executable(onnx_demo onnx_demo.cpp)
+target_link_libraries(onnx_demo PRIVATE ${OpenCV_LIBRARIES})
 
 file(COPY "data/" DESTINATION "${CMAKE_BINARY_DIR}/data")

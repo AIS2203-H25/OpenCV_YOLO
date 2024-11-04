@@ -101,8 +101,6 @@ int main() {
         float nmsThreshold = 0.4f;
 
         for (int i = 0; i < rows; ++i) {
-            // auto data = reinterpret_cast<float *>(outs.data);
-            // for (int j = 0; j < out.rows; ++j, data += out.cols) {
             Mat scores = transposedOutput.row(i).colRange(4, transposedOutput.cols);
             Point classIdPoint;
             double confidence;
