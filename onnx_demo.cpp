@@ -43,9 +43,6 @@ namespace {
 }
 
 int main() {
-    // Load YOLO config and weights
-    std::string modelConfiguration = "data/yolov7-tiny.cfg";
-    std::string modelWeights = "data/yolov7-tiny.weights";
 
     Net net = readNetFromONNX("data/yolo11n.onnx");
     net.setPreferableBackend(DNN_BACKEND_OPENCV);
