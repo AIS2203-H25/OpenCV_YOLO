@@ -1,46 +1,11 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/dnn.hpp>
-#include <fstream>
-#include <format>
+
+#include "common.hpp"
 
 using namespace cv;
 using namespace dnn;
 
-namespace {
-    bool windowClosed(const std::string &windowTitle) {
-        return getWindowProperty(windowTitle, WND_PROP_VISIBLE) < 1;
-    }
-
-    // Function to get class names
-    std::vector<std::string> getClassNames(const std::string &classFile) {
-        std::vector<std::string> classNames;
-        std::ifstream ifs(classFile.c_str());
-        std::string line;
-        while (getline(ifs, line)) {
-            classNames.emplace_back(line);
-        }
-        return classNames;
-    }
-
-    // Function to draw bounding boxes
-    void drawPred(int classId, float conf, int left, int top, int right, int bottom, Mat &frame,
-                  const std::vector<std::string> &classNames) {
-        rectangle(frame, Point(left, top), Point(right, bottom), Scalar(255, 178, 50), 3);
-
-        std::string label = std::format("{:.2f}", conf);
-        if (!classNames.empty()) {
-            CV_Assert(classId < classNames.size());
-            label = classNames[classId] + ": " + label;
-        }
-
-        int baseLine;
-        const auto labelSize = getTextSize(label, FONT_HERSHEY_SIMPLEX, 0.5, 1, &baseLine);
-        top = max(top, labelSize.height);
-        rectangle(frame, Point(left, top - labelSize.height),
-                  Point(left + labelSize.width, top + baseLine), Scalar::all(255), FILLED);
-        putText(frame, label, Point(left, top), FONT_HERSHEY_SIMPLEX, 0.5, Scalar(0, 0, 0), 1);
-    }
-}
 
 int main() {
 
@@ -52,8 +17,7 @@ int main() {
     std::string classesFile = "data/coco.names";
     std::vector<std::string> classNames = getClassNames(classesFile);
 
-    // Open video capture (from camera or video file)
-    VideoCapture cap(0); // 0 for webcam, or pass a video file path
+    VideoCapture cap(0);
 
     std::string windowName{"YOLO Object Detection"};
     namedWindow(windowName);
