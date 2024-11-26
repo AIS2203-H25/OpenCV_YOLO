@@ -37,31 +37,34 @@ int main() {
         std::vector<Mat> outs;
         net.forward(outs);
 
+        const Mat& out = outs.front();
+
         // Post-process detections
         std::vector<int> classIds;
         std::vector<float> confidences;
         std::vector<Rect> boxes;
 
+        for (int i = 0; i < out.rows; ++i) {
+            Mat scores = out.row(i).colRange(5, out.cols);
+            Point classIdPoint;
+            double confidence;
+            minMaxLoc(scores, nullptr, &confidence, nullptr, &classIdPoint);
+            if (confidence > confThreshold) {
+                // Extract bounding box coordinates
+                float centerX = out.at<float>(i, 0) * frame.cols;
+                float centerY = out.at<float>(i, 1) * frame.rows;
+                float width = out.at<float>(i, 2) * frame.cols;
+                float height = out.at<float>(i, 3) * frame.rows;
 
-        for (const auto &out: outs) {
-            auto data = reinterpret_cast<float *>(out.data);
-            for (int j = 0; j < out.rows; ++j, data += out.cols) {
-                Mat scores = out.row(j).colRange(5, out.cols);
-                Point classIdPoint;
-                double confidence;
-                minMaxLoc(scores, nullptr, &confidence, nullptr, &classIdPoint);
-                if (confidence > confThreshold) {
-                    int centerX = static_cast<int>(data[0] * frame.cols);
-                    int centerY = static_cast<int>(data[1] * frame.rows);
-                    int width = static_cast<int>(data[2] * frame.cols);
-                    int height = static_cast<int>(data[3] * frame.rows);
-                    int left = centerX - width / 2;
-                    int top = centerY - height / 2;
+                // Calculate top-left corner of the bounding box
+                int x = static_cast<int>(centerX - 0.5 * width);
+                int y = static_cast<int>(centerY - 0.5 * height);
+                int w = static_cast<int>(width);
+                int h = static_cast<int>(height);
 
-                    classIds.push_back(classIdPoint.x);
-                    confidences.emplace_back(static_cast<float>(confidence));
-                    boxes.emplace_back(left, top, width, height);
-                }
+                classIds.push_back(classIdPoint.x);
+                confidences.emplace_back(static_cast<float>(confidence));
+                boxes.emplace_back(x, y, w, h);
             }
         }
 

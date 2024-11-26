@@ -40,7 +40,7 @@ int main() {
         net.forward(outs);
 
         // Extract the first output and reshape if necessary
-        cv::Mat output = outs[0];
+        Mat output = outs.front();
 
         // If output is not 2D, reshape it (e.g., for YOLO, it may be 3D: [1, N, M])
         if (output.dims > 2) {
@@ -48,7 +48,7 @@ int main() {
         }
 
         // Transpose if needed (verify first)
-        cv::Mat transposedOutput = output.t(); // Transpose output for processing
+        const cv::Mat &transposedOutput = output.t(); // Transpose output for processing
         int rows = transposedOutput.rows;
 
 
