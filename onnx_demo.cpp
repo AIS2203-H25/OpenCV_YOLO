@@ -8,14 +8,9 @@ using namespace dnn;
 
 
 int main() {
-
     Net net = readNetFromONNX("data/yolo11n.onnx");
     net.setPreferableBackend(DNN_BACKEND_OPENCV);
     net.setPreferableTarget(DNN_TARGET_CPU);
-
-    // Load the COCO class names
-    std::string classesFile = "data/coco.names";
-    std::vector<std::string> classNames = getClassNames(classesFile);
 
     VideoCapture cap(0);
 
@@ -24,9 +19,12 @@ int main() {
 
     Mat frame, blob;
 
+    float confThreshold = 0.5f;
+    float nmsThreshold = 0.4f;
+    BoxDrawer drawer(confThreshold, nmsThreshold);
+
     Size size(640, 640);
     while (cap.read(frame)) {
-
         int height = frame.rows;
         int width = frame.cols;
         int length = std::max(height, width);
@@ -58,8 +56,7 @@ int main() {
         std::vector<int> classIds;
         std::vector<float> confidences;
         std::vector<Rect> boxes;
-        float confThreshold = 0.5f;
-        float nmsThreshold = 0.4f;
+
 
         for (int i = 0; i < rows; ++i) {
             Mat scores = transposedOutput.row(i).colRange(4, transposedOutput.cols);
@@ -78,22 +75,14 @@ int main() {
                 int y = static_cast<int>(centerY - 0.5 * height);
                 int w = static_cast<int>(width);
                 int h = static_cast<int>(height);
-                classIds.push_back(classIdPoint.x);
 
+                classIds.push_back(classIdPoint.x);
                 confidences.emplace_back(static_cast<float>(confidence));
                 boxes.emplace_back(x, y, w, h);
             }
         }
 
-        // Non-maximum suppression to remove redundant overlapping boxes
-        std::vector<int> indices;
-        NMSBoxes(boxes, confidences, confThreshold, nmsThreshold, indices);
-
-        for (int idx: indices) {
-            Rect box = boxes[idx];
-            drawPred(classIds[idx], confidences[idx], box.x, box.y, box.x + box.width, box.y + box.height, frame,
-                     classNames);
-        }
+        drawer.draw(frame, classIds, confidences, boxes);
 
         // Display the frame
         imshow(windowName, frame);

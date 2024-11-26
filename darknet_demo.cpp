@@ -16,16 +16,16 @@ int main() {
     net.setPreferableBackend(DNN_BACKEND_OPENCV);
     net.setPreferableTarget(DNN_TARGET_CPU);
 
-    // Load the COCO class names
-    std::string classesFile = "data/coco.names";
-    std::vector<std::string> classNames = getClassNames(classesFile);
-
     VideoCapture cap(0);
 
     std::string windowName{"YOLO Object Detection"};
     namedWindow(windowName);
 
     Mat frame, blob;
+
+    float confThreshold = 0.5f;
+    float nmsThreshold = 0.4f;
+    BoxDrawer drawer(confThreshold, nmsThreshold);
 
     Size size(640, 640);
     while (cap.read(frame)) {
@@ -41,8 +41,7 @@ int main() {
         std::vector<int> classIds;
         std::vector<float> confidences;
         std::vector<Rect> boxes;
-        float confThreshold = 0.5f;
-        float nmsThreshold = 0.4f;
+
 
         for (const auto &out: outs) {
             auto data = reinterpret_cast<float *>(out.data);
@@ -58,6 +57,7 @@ int main() {
                     int height = static_cast<int>(data[3] * frame.rows);
                     int left = centerX - width / 2;
                     int top = centerY - height / 2;
+
                     classIds.push_back(classIdPoint.x);
                     confidences.emplace_back(static_cast<float>(confidence));
                     boxes.emplace_back(left, top, width, height);
@@ -65,15 +65,7 @@ int main() {
             }
         }
 
-        // Non-maximum suppression to remove redundant overlapping boxes
-        std::vector<int> indices;
-        NMSBoxes(boxes, confidences, confThreshold, nmsThreshold, indices);
-
-        for (int idx: indices) {
-            Rect box = boxes[idx];
-            drawPred(classIds[idx], confidences[idx], box.x, box.y, box.x + box.width, box.y + box.height, frame,
-                     classNames);
-        }
+        drawer.draw(frame, classIds, confidences, boxes);
 
         // Display the frame
         imshow(windowName, frame);
